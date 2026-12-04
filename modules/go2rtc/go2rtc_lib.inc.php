@@ -1021,16 +1021,13 @@ function go2rtcCamerasFor($terminal_name, $user_id, $is_admin)
     return $result;
 }
 
-// Название камеры для модуля «Правила безопасности» (список правил и карточка правила, тип объекта go2rtc, ID — go2rtc_cameras.ID).
-// Вызывается ядром через патч patches/50-security-rules-object-titles.replace; без патча не используется
-function go2rtcSecurityObjectTitle($camera_id)
+// View `go2rtc` (ID, NAME, TITLE) over go2rtc_cameras: security_rules resolves object names from the table named after the rule type
+function go2rtcNamesView()
 {
-    $camera = SQLSelectOne("SELECT NAME, TITLE FROM go2rtc_cameras WHERE ID=" . (int)$camera_id);
-    if (empty($camera['NAME'])) {
-        return '';
+    if (SQLSelectOne("SHOW TABLES LIKE 'go2rtc'")) {
+        return;
     }
-    $title = trim((string)$camera['TITLE']);
-    return htmlspecialchars(($title != '' && $title != $camera['NAME']) ? $title . ' (' . $camera['NAME'] . ')' : $camera['NAME'], ENT_QUOTES, 'UTF-8');
+    SQLExec("CREATE VIEW go2rtc AS SELECT ID, NAME, TITLE FROM go2rtc_cameras");
 }
 
 // Правило камеры словами (для списка в панели): «все», «пользователи: …», «кроме терминалов: …», «по времени», «по условию»
