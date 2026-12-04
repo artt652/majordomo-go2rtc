@@ -29,26 +29,52 @@
  * служебные файлы; доступ по ссылке закрыт .htaccess).
  */
 
-define('GO2RTC_LOCAL_VERSION', 'v1.10.0');
+define('GO2RTC_LOCAL_VERSION', 'v1.10.0');   // latest of go2rtcLocalReleases()
 define('GO2RTC_LOCAL_GUARD', '# <?php exit; ?>');
-define('GO2RTC_ANDROID_RELEASE', 'v1.10.0-android1');
-
-// Файлы релизов и их sha256 (закреплены — новая версия go2rtc приходит с обновлением модуля)
-function go2rtcLocalAssets()
+// Installable go2rtc versions (first = latest) with pinned sha256 of every file; to add one: its Android release (artt652/go2rtc-android) and the hashes
+function go2rtcLocalReleases()
 {
     return array(
-        'go2rtc_linux_amd64' => '4446615151954aa0dd107f69f93cbc643058d891c685c02ac93c385c67c5b922',
-        'go2rtc_linux_i386' => '470a0398dc0787bc91016bfb132a5813d1ab8523d5e155565cfdbf72625ae07f',
-        'go2rtc_linux_arm64' => '60cf1bd3fa7fe6fbcbcba94fc61fc628a7576b14e4b485609b68160c86900b58',
-        'go2rtc_linux_arm' => '6f30661c9f310cf84265a534dbd945394f4a70f82aba098a09850f4fa215bc91',
-        'go2rtc_linux_armv6' => '2602c5e27bb81a9302d66ec3c8ff3f699e00a0dd106502f84404689c1c17b5fa',
-        'go2rtc_win64.zip' => '59a5db8a77f6c364ec0ff604d42d3bc39455d7bdde344569753d62750bd20a8b',
-        'go2rtc_win32.zip' => 'dbb22e172b73b9b4d772294eaf7a94ca05f3429460b65515917d8207ec05634c',
-        'go2rtc_win_arm64.zip' => '0e5daf970a17f146e8a5a31466e06e47f7d3f63a09bb5b1caf2a8427b0c2f911',
-        'go2rtc_android_arm64' => '34888499e13610732ef63fca6c0113b49cf1ac5e9ddd6d6d84a5f21e11f88b57',
-        'go2rtc_android_arm' => '32b64f615bd63c92a5feae326844bdd798e90a1bf390e730d617dd444fceb784',
-        'go2rtc_android_amd64' => '986550c0c98a66798cf78329afe80a67f9fb34f5ae6adb5bee03ce6f8259c155',
+        'v1.10.0' => array(
+            'android' => 'v1.10.0-android1',
+            'assets' => array(
+                'go2rtc_linux_amd64' => '4446615151954aa0dd107f69f93cbc643058d891c685c02ac93c385c67c5b922',
+                'go2rtc_linux_i386' => '470a0398dc0787bc91016bfb132a5813d1ab8523d5e155565cfdbf72625ae07f',
+                'go2rtc_linux_arm64' => '60cf1bd3fa7fe6fbcbcba94fc61fc628a7576b14e4b485609b68160c86900b58',
+                'go2rtc_linux_arm' => '6f30661c9f310cf84265a534dbd945394f4a70f82aba098a09850f4fa215bc91',
+                'go2rtc_linux_armv6' => '2602c5e27bb81a9302d66ec3c8ff3f699e00a0dd106502f84404689c1c17b5fa',
+                'go2rtc_win64.zip' => '59a5db8a77f6c364ec0ff604d42d3bc39455d7bdde344569753d62750bd20a8b',
+                'go2rtc_win32.zip' => 'dbb22e172b73b9b4d772294eaf7a94ca05f3429460b65515917d8207ec05634c',
+                'go2rtc_win_arm64.zip' => '0e5daf970a17f146e8a5a31466e06e47f7d3f63a09bb5b1caf2a8427b0c2f911',
+                'go2rtc_android_arm64' => '34888499e13610732ef63fca6c0113b49cf1ac5e9ddd6d6d84a5f21e11f88b57',
+                'go2rtc_android_arm' => '32b64f615bd63c92a5feae326844bdd798e90a1bf390e730d617dd444fceb784',
+                'go2rtc_android_amd64' => '986550c0c98a66798cf78329afe80a67f9fb34f5ae6adb5bee03ce6f8259c155',
+            ),
+        ),
+        'v1.9.15' => array(
+            'android' => 'v1.9.15-android4',
+            'assets' => array(
+                'go2rtc_linux_amd64' => '20b46c6910734cb05ecefb234066f36868ff19b42ba1418a7a32e13a3e035712',
+                'go2rtc_linux_i386' => '3a4d74b7d6ba2a04c5c7e7c7ee6208f9060fd17dfcce5a0975d44b6621a85c1e',
+                'go2rtc_linux_arm64' => 'af416f22b21a24ab83b8d78642190b4932ae695b4e386853f11d1b0319781763',
+                'go2rtc_linux_arm' => 'cbffe4075a004e2015fd9d7e324800ab7968b52f49e9ce803361879d5e246028',
+                'go2rtc_linux_armv6' => '7dc73f47548fbe472fb6e90b01abe6c1eb50e0073b22bfc4bcf34feaabc6c88d',
+                'go2rtc_win64.zip' => '5b448fc90f15c925406d8da0984301985e385050222c1c2bbdf0a76fe4b1e9cb',
+                'go2rtc_win32.zip' => '98f639d9b3c1bf36242e5c745d87fb6875dfbe8c78bb3d7086c77445e486896b',
+                'go2rtc_win_arm64.zip' => 'fc5f7397d740899fb1d5f865821eb8c88b3e3951175ce60dde2dce4d1b858c7c',
+                'go2rtc_android_arm64' => '9289de50061d0420e48ae6d050b0beeb8d17359fa0f09e71445d6152403984d0',
+                'go2rtc_android_arm' => 'cf8c93a250f0e7d1478b3e9045c4c7935d9122881bde619207ee99f9bcc03300',
+                'go2rtc_android_amd64' => 'c5c5e3847c2516e6dc0120300a7f93db53a6cb951ab29043b4117eee5867d2bc',
+            ),
+        ),
     );
+}
+
+// Known version, or the latest one for empty/unknown input
+function go2rtcLocalVersionPick($version = '')
+{
+    $releases = go2rtcLocalReleases();
+    return isset($releases[$version]) ? $version : GO2RTC_LOCAL_VERSION;
 }
 
 function go2rtcLocal()
@@ -147,9 +173,11 @@ function go2rtcLocalAndroid()
 }
 
 // Какой файл ставить на эту машину: array(asset, url, sha256, exe) или array('error' => …)
-function go2rtcLocalPlatform()
+function go2rtcLocalPlatform($version = '')
 {
-    $assets = go2rtcLocalAssets();
+    $version = go2rtcLocalVersionPick($version);
+    $release = go2rtcLocalReleases()[$version];
+    $assets = $release['assets'];
     $machine = strtolower(php_uname('m'));
     $bits64 = PHP_INT_SIZE == 8;
     $asset = '';
@@ -183,9 +211,9 @@ function go2rtcLocalPlatform()
         return array('error' => 'unsupported platform: ' . PHP_OS . ' ' . $machine . ' (' . (PHP_INT_SIZE * 8) . ' bit)');
     }
     $url = (strpos($asset, 'go2rtc_android_') === 0)
-        ? 'https://github.com/artt652/go2rtc-android/releases/download/' . GO2RTC_ANDROID_RELEASE . '/' . $asset
-        : 'https://github.com/AlexxIT/go2rtc/releases/download/' . GO2RTC_LOCAL_VERSION . '/' . $asset;
-    return array('asset' => $asset, 'url' => $url, 'sha256' => $assets[$asset], 'exe' => go2rtcLocalWindows() ? 'go2rtc.exe' : 'go2rtc');
+        ? 'https://github.com/artt652/go2rtc-android/releases/download/' . $release['android'] . '/' . $asset
+        : 'https://github.com/AlexxIT/go2rtc/releases/download/' . $version . '/' . $asset;
+    return array('version' => $version, 'asset' => $asset, 'url' => $url, 'sha256' => $assets[$asset], 'exe' => go2rtcLocalWindows() ? 'go2rtc.exe' : 'go2rtc');
 }
 
 // Служебные файлы в каталоге: state.json (что установлено), run.json (с каким конфигом запущен), control (команда циклу)
@@ -293,11 +321,11 @@ function go2rtcLocalArg($value)
 }
 
 // Поставить go2rtc: скачать, сверить sha256, распаковать, проверить запуск. Возвращает журнал; $ok — получилось
-function go2rtcLocalInstall(&$ok = false)
+function go2rtcLocalInstall(&$ok = false, $version = '')
 {
     $ok = false;
     $log = array();
-    $platform = go2rtcLocalPlatform();
+    $platform = go2rtcLocalPlatform($version);
     if (!empty($platform['error'])) {
         return $platform['error'];
     }
@@ -306,7 +334,7 @@ function go2rtcLocalInstall(&$ok = false)
     }
     $dir = go2rtcLocalDir();
     $tmp = $dir . '/' . $platform['asset'] . '.download';
-    $log[] = 'go2rtc ' . GO2RTC_LOCAL_VERSION . ': ' . $platform['asset'];
+    $log[] = 'go2rtc ' . $platform['version'] . ': ' . $platform['asset'];
     $log[] = $platform['url'];
     $error = '';
     if (!go2rtcLocalDownload($platform['url'], $tmp, $error)) {
@@ -370,11 +398,11 @@ function go2rtcLocalInstall(&$ok = false)
         $log[] = 'cannot replace ' . $exe;
         return implode("\n", $log);
     }
-    go2rtcLocalState('state', array('version' => GO2RTC_LOCAL_VERSION, 'asset' => $platform['asset'], 'exe' => $platform['exe'],
+    go2rtcLocalState('state', array('version' => $platform['version'], 'asset' => $platform['asset'], 'exe' => $platform['exe'],
         'launch' => $launch, 'installed' => time()));
     $ok = true;
     $log[] = 'installed: ' . $exe;
-    DebMes('go2rtc: installed ' . $platform['asset'] . ' ' . GO2RTC_LOCAL_VERSION, 'go2rtc');
+    DebMes('go2rtc: installed ' . $platform['asset'] . ' ' . $platform['version'], 'go2rtc');
     return implode("\n", $log);
 }
 

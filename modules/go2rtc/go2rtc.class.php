@@ -120,7 +120,7 @@ class go2rtc extends module
         // встроенный go2rtc: установка и управление (запуск и остановку выполняет цикл cycle_go2rtc)
         if (gr('local_install')) {
             $installed = false;
-            $out['LOCAL_LOG'] = $h(go2rtcLocalInstall($installed));
+            $out['LOCAL_LOG'] = $h(go2rtcLocalInstall($installed, (string)gr('local_version')));
             $out['LOCAL_INSTALLED_NOW'] = $installed ? 1 : 0;
             if ($installed) {
                 go2rtcLocalControl('restart');
@@ -270,6 +270,11 @@ class go2rtc extends module
         }
         $st = go2rtcLocalStatus();
         $out['LOCAL_VERSION'] = $h(GO2RTC_LOCAL_VERSION);
+        $out['LOCAL_VERSIONS'] = array();
+        foreach (array_keys(go2rtcLocalReleases()) as $version) {
+            $out['LOCAL_VERSIONS'][] = array('VALUE' => $h($version), 'TITLE' => $h($version . ($version == GO2RTC_LOCAL_VERSION ? ' (' . go2rtcLang('GO2RTC_LOCAL_LATEST') . ')' : '')),
+                'SELECTED' => (string)gr('local_version') === $version || ((string)gr('local_version') === '' && $version == GO2RTC_LOCAL_VERSION) ? 1 : 0);
+        }
         $out['LOCAL_INSTALLED'] = $h($st['installed']);
         $out['LOCAL_ASSET'] = $h($st['asset']);
         $out['LOCAL_PLATFORM_ERROR'] = $h($st['platform_error']);

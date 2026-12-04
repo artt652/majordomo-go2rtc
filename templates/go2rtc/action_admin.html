@@ -110,7 +110,8 @@
 		[#if LOCAL_ACTION!=""#]<div class="alert alert-info"><#LANG_GO2RTC_LOCAL_ACTION_SENT#></div>[#endif LOCAL_ACTION#]
 		[#if LOCAL_LOG!=""#]<pre style="max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all">[#LOCAL_LOG#]</pre>[#endif LOCAL_LOG#]
 		<form action="?" method="post" class="g2-local-buttons">
-			<button type="submit" name="local_install" value="1" class="btn btn-default">[#if LOCAL_INSTALLED!=""#]<#LANG_GO2RTC_LOCAL_REINSTALL#>[#else LOCAL_INSTALLED#]<#LANG_GO2RTC_LOCAL_INSTALL#>[#endif LOCAL_INSTALLED#] [#LOCAL_VERSION#]</button>
+			<select name="local_version" class="form-control" style="display:inline-block;width:auto" title="<#LANG_GO2RTC_LOCAL_VERSION_CHOOSE#>">[#begin LOCAL_VERSIONS#]<option value="[#VALUE#]"[#if SELECTED="1"#] selected[#endif SELECTED#]>[#TITLE#]</option>[#end LOCAL_VERSIONS#]</select>
+			<button type="submit" name="local_install" value="1" class="btn btn-default">[#if LOCAL_INSTALLED!=""#]<#LANG_GO2RTC_LOCAL_REINSTALL#>[#else LOCAL_INSTALLED#]<#LANG_GO2RTC_LOCAL_INSTALL#>[#endif LOCAL_INSTALLED#]</button>
 			[#if LOCAL_INSTALLED!=""#]
 			<button type="submit" name="local_start" value="1" class="btn btn-default"><#LANG_GO2RTC_LOCAL_START#></button>
 			<button type="submit" name="local_restart" value="1" class="btn btn-default"><#LANG_GO2RTC_LOCAL_RESTART#></button>
