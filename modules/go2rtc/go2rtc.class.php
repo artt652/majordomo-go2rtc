@@ -293,6 +293,8 @@ class go2rtc extends module
         $out['ENABLED'] = go2rtcEnabled() ? 1 : 0;
         $out['DIRECT'] = $h(go2rtcDirectBase());
         $out['UI_SCRIPT'] = go2rtcUiScript();
+        $out['JS_VIEWER'] = go2rtcJs('viewer.js');
+        $out['JS_PLAYER'] = go2rtcJs('video-rtc.js');
         $cfg = go2rtcConfig();
         $out['WAIT'] = (int)$cfg['wait'];
         $out['CAMERAS'] = array();
@@ -516,6 +518,8 @@ class go2rtc extends module
         $out['WAIT'] = (int)go2rtcConfig()['wait'];
         $out['DIRECT'] = $h(go2rtcDirectBase());
         $out['UI_SCRIPT'] = go2rtcUiScript();
+        $out['JS_VIEWER'] = go2rtcJs('viewer.js');
+        $out['JS_PLAYER'] = go2rtcJs('video-rtc.js');
         // код вставки в сцену (подпись — название камеры, переименование подхватится само); скобки — сущностями, иначе шаблонизатор панели выполнит его прямо здесь
         foreach (array('snapshot' => 'EMBED_SNAPSHOT', 'live' => 'EMBED_LIVE') as $mode => $key) {
             // имя потока; с кавычками, «#», скобками — номер камеры (вставка понимает оба)
@@ -577,7 +581,7 @@ class go2rtc extends module
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
         $html = '';
         if ($n == 1) {
-            $html .= '<script src="' . $h(ROOTHTML . 'templates/go2rtc/js/viewer.js') . '"></script><script>' . go2rtcUiScript() . '</script>'
+            $html .= '<script src="' . $h(go2rtcJs('viewer.js')) . '"></script><script>' . go2rtcUiScript() . '</script>'
                 . '<style>.go2rtc-embed{position:relative;background:#111;border-radius:6px;overflow:hidden;cursor:pointer}'
                 . '.go2rtc-embed .go2rtc-view{display:flex;align-items:center;justify-content:center;width:100%;height:100%}'
                 . '.go2rtc-embed .go2rtc-off img{opacity:.35}.go2rtc-embed .go2rtc-off::after{content:attr(data-off);position:absolute;color:#ddd}'
@@ -613,7 +617,7 @@ class go2rtc extends module
         $cfg = go2rtcConfig();
         return array('ok' => 1, 'frame' => go2rtcSignedUrl('frame', $cam, $exp), 'frame_hq' => go2rtcSignedUrl('frame', $hq, $exp),
             'whep' => go2rtcViewWhep($hq, $exp), 'hq' => $hq, 'direct' => go2rtcDirectBase(),
-            'player' => ROOTHTML . 'templates/go2rtc/js/video-rtc.js', 'wait' => (int)$cfg['wait'], 'exp' => $exp, 'audio' => go2rtcCameraAudio($cam));
+            'player' => go2rtcJs('video-rtc.js'), 'wait' => (int)$cfg['wait'], 'exp' => $exp, 'audio' => go2rtcCameraAudio($cam));
     }
 
     // Входы api.php/module/go2rtc/… — см. начало файла
@@ -745,12 +749,12 @@ class go2rtc extends module
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
         echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/png" href="' . ROOTHTML . 'img/modules/go2rtc.png">'
             . '<meta name="referrer" content="no-referrer"><title>' . $h($cam) . '</title><style>' . $style . '</style>'
-            . '<script src="' . $h(ROOTHTML . 'templates/go2rtc/js/viewer.js') . '"></script><script>' . go2rtcUiScript() . '</script></head><body>'
+            . '<script src="' . $h(go2rtcJs('viewer.js')) . '"></script><script>' . go2rtcUiScript() . '</script></head><body>'
             . '<header><b><img src="' . $h(ROOTHTML . 'img/modules/go2rtc.png') . '" alt="" style="height:18px;width:18px;vertical-align:-3px"> ' . $h($cam) . '</b><span id="state"></span><span>' . $h(str_replace('%s', $until, go2rtcLang('GO2RTC_LINK_READY'))) . '</span></header>'
             . '<main id="view" data-off="' . $h($texts['offline']) . '"></main>'
             . '<script>(function(){var base=' . json_encode($base, $flags) . ',id=' . json_encode($id, $flags) . ',t=' . json_encode($texts, $flags)
             . ',expires=' . (int)$link['expires'] . ',state=document.getElementById("state");'
-            . 'var v=go2rtcViewer(document.getElementById("view"),{frame:base+"frame/"+id,whep:' . (go2rtcConfig()['view_php'] ? '""' : 'base+"whep/"+id') . ',live:true,ui:true,width:1280,controls:true,audio:' . go2rtcCameraAudio($cam) . ',wait:' . (int)$cfg['wait'] . ','
+            . 'var v=go2rtcViewer(document.getElementById("view"),{frame:base+"frame/"+id,whep:' . (go2rtcConfig()['view_php'] ? '""' : 'base+"whep/"+id') . ',live:true,ui:true,zoom:"full",width:1280,controls:true,audio:' . go2rtcCameraAudio($cam) . ',wait:' . (int)$cfg['wait'] . ','
             . 'onstate:function(s){state.textContent=s=="live"?t.live:(s=="offline"?t.offline:t.snapshot);}});state.textContent=t.snapshot;'
             . 'function gone(){v.stop();document.body.innerHTML="";var d=document.createElement("div");d.className="gone";d.textContent=t.gone;document.body.appendChild(d);}'
             . 'setInterval(function(){if(Date.now()>expires*1000)gone();},5000);'
@@ -776,12 +780,12 @@ class go2rtc extends module
         $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES;
         $opts = array('frame' => go2rtcSignedUrl('frame', $mode == 'live' ? $hq : $cam, $exp), 'whep' => go2rtcViewWhep($hq, $exp),
             'direct' => go2rtcDirectBase() != '' ? array('base' => go2rtcDirectBase(), 'src' => $hq) : null,
-            'player' => ROOTHTML . 'templates/go2rtc/js/video-rtc.js', 'wait' => (int)$cfg['wait'], 'live' => $mode == 'live',
-            'width' => 1280, 'interval' => 3000, 'audio' => go2rtcCameraAudio($cam), 'controls' => $mode == 'live');
+            'player' => go2rtcJs('video-rtc.js'), 'wait' => (int)$cfg['wait'], 'live' => $mode == 'live',
+            'width' => 1280, 'interval' => 3000, 'audio' => go2rtcCameraAudio($cam), 'controls' => $mode == 'live', 'zoom' => 'full');
         echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/png" href="' . ROOTHTML . 'img/modules/go2rtc.png">'
             . '<meta name="referrer" content="no-referrer"><title>' . htmlspecialchars(go2rtcCameraTitle($cam), ENT_QUOTES, 'UTF-8') . '</title>'
             . '<style>html,body{margin:0;height:100%;background:#000}#v{width:100%;height:100%}.go2rtc-off img{opacity:.35}</style>'
-            . '<script src="' . htmlspecialchars(ROOTHTML . 'templates/go2rtc/js/viewer.js', ENT_QUOTES, 'UTF-8') . '"></script></head>'
+            . '<script src="' . htmlspecialchars(go2rtcJs('viewer.js'), ENT_QUOTES, 'UTF-8') . '"></script></head>'
             . '<body><div id="v"></div><script>go2rtcViewer(document.getElementById("v"),' . json_encode($opts, $flags) . ');</script></body></html>';
         exit;
     }

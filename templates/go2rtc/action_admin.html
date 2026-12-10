@@ -403,7 +403,7 @@
 	<div id="g2_live_box" data-off="<#LANG_GO2RTC_CAM_OFFLINE#>"></div>
 </div>
 [#endif CAMERA_ID#]
-<script src="<#ROOTHTML#>templates/go2rtc/js/viewer.js"></script>
+<script src="[#JS_VIEWER#]"></script>
 <script>[#UI_SCRIPT#]</script>
 <script type="text/javascript">
 	// скопировать ссылку
@@ -417,7 +417,7 @@
 		// вкладки: без bootstrap.js; после сохранения — та же вкладка (TAB от сервера), иначе — из адреса (#tab_…)
 		var nav = document.getElementById('g2_tabs');
 		if (!nav) return;
-		var direct = '[#DIRECT#]', player = '<#ROOTHTML#>templates/go2rtc/js/video-rtc.js';
+		var direct = '[#DIRECT#]', player = '[#JS_PLAYER#]';
 		function show(id) {
 			Array.prototype.forEach.call(nav.querySelectorAll('a[data-tab]'), function (a) {
 				var on = a.getAttribute('data-tab') == id;
@@ -553,6 +553,7 @@
 			if (fullBox) {
 				fullBox.classList.remove('g2-full-box');
 				fullBox = null;
+				if (liveView) liveView.zoom('inline');
 			} else if (liveView) {
 				liveView.stop();
 			}
@@ -579,6 +580,7 @@
 				fullBox = box;
 				liveView = tiles[i];
 				box.classList.add('g2-full-box');
+				liveView.zoom('full');
 				state.textContent = texts.live;
 				soundIcon(liveSound, liveView.mute());
 				return;
@@ -590,7 +592,7 @@
 			liveView = go2rtcViewer(lbox, {ui: true, streams: streamList(tile), stream: 1, poster: poster, frame: tile.getAttribute('data-frame-hq'), whep: tile.getAttribute('data-whep'), live: true,
 				direct: direct ? {base: direct, src: tile.getAttribute('data-hq')} : null, player: player,
 				audio: tile.getAttribute('data-audio') == '1', onmute: function (m) { soundIcon(liveSound, m); },
-				width: 1280, controls: true, wait: wait, onstate: function (s, how) {
+				width: 1280, controls: true, wait: wait, zoom: 'full', onstate: function (s, how) {
 					state.textContent = (texts[s] || '') + (s == 'live' && how ? ' · ' + (texts[how] || texts.whep) : '');
 				}});
 		}

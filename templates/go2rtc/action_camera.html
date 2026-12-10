@@ -222,7 +222,7 @@
 	.g2-camera-preview.go2rtc-off img { opacity: .35; }
 	.g2-camera-preview.go2rtc-off::after { content: attr(data-off); position: absolute; color: #ddd; }
 </style>
-<script src="<#ROOTHTML#>templates/go2rtc/js/viewer.js"></script>
+<script src="[#JS_VIEWER#]"></script>
 <script>[#UI_SCRIPT#]</script>
 <script type="text/javascript">
 	function g2CopyCode(id) {
@@ -236,7 +236,7 @@
 	(function () {
 		var box = document.getElementById('g2_preview'), snd = document.getElementById('g2_preview_sound');
 		if (!box) return;
-		var direct = '[#DIRECT#]', player = '<#ROOTHTML#>templates/go2rtc/js/video-rtc.js', wait = [#WAIT#] || 6;
+		var direct = '[#DIRECT#]', player = '[#JS_PLAYER#]', wait = [#WAIT#] || 6;
 		var view = null, live = false, hd = false, hdBtn = document.getElementById('g2_preview_hd');
 		var texts = {on: '<#LANG_GO2RTC_SOUND_ON#>', off: '<#LANG_GO2RTC_SOUND_OFF#>'};
 		function icon(m) {

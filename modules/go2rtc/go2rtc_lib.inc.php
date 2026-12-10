@@ -68,12 +68,18 @@ function go2rtcLang($key)
     return defined('LANG_' . $key) ? constant('LANG_' . $key) : $key;
 }
 
+function go2rtcJs($file)
+{
+    $path = ROOT . 'templates/go2rtc/js/' . $file;
+    return ROOTHTML . 'templates/go2rtc/js/' . $file . (is_file($path) ? '?v=' . dechex((int)filemtime($path)) : '');
+}
+
 // Тексты панели просмотра (viewer.js, параметр ui) — JS для страницы, где подключён viewer.js: go2rtcViewer.texts = {...};
 function go2rtcUiScript()
 {
     $texts = array();
     foreach (array('auto', 'tcp', 'whep', 'php', 'snapshots', 'mode', 'stream', 'pause', 'play', 'shot', 'pip', 'mic', 'stats',
-        'type', 'size', 'fps', 'rate', 'rtt', 'loss', 'delay', 'connecting', 'failed', 'settings', 'close', 'unsupported') as $k) {
+        'type', 'size', 'fps', 'rate', 'rtt', 'loss', 'delay', 'connecting', 'failed', 'settings', 'close', 'unsupported', 'stalled') as $k) {
         $texts[$k] = go2rtcLang('GO2RTC_UI_' . strtoupper($k));
     }
     return 'go2rtcViewer.texts=' . json_encode($texts, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ';';

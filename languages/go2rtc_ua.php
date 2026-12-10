@@ -65,6 +65,7 @@ $dictionary = array(
 	'GO2RTC_UI_SETTINGS'           => 'Параметри перегляду',
 	'GO2RTC_UI_CLOSE'              => 'Закрити',
 	'GO2RTC_UI_UNSUPPORTED'        => 'не підтримується',
+	'GO2RTC_UI_STALLED'            => 'немає кадрів %s с',
 	'GO2RTC_UI_SD'                 => 'Звичайний',
 	'GO2RTC_UI_HD_NAME'            => 'HD',
 	'GO2RTC_HELP'                  => 'Своїх камер у MajorDoMo немає: потоки створюються в go2rtc, а модуль, термінали і сценарії беруть їх звідти за назвою. Адреси й паролі камер залишаються в go2rtc.',
