@@ -25,10 +25,13 @@
  *       streams: [{title: 'SD', frame: …, whep: …, direct: {base, src}}, {title: 'HD', …}],  // потоки для переключателя (2 и больше)
  *       uiOffset: 0,         // сдвинуть шестерёнку влево на … px (справа свои кнопки, например звук во вставках на сцене)
  *       stream: 0,           // какой из них идёт сейчас
- *       onstream: function (i) {}          // поток выбрали в панели
+ *       onstream: function (i) {},         // поток выбрали в панели
+ *       zoom: 'inline'       // digital zoom of live video (digital-ptz.js): 'inline' — pinch and drag, 'full' — also wheel
+ *                            // and double click/tap, false — off
  *   });
  *   v.stop();  // остановить снимки и видео
  *   v.mute(false); v.mute();  // включить звук; узнать, выключен ли
+ *   v.zoom('full');           // change zoom mode (e.g. when a tile is expanded to full screen)
  *
  * Живое видео: сначала плеер go2rtc напрямую (браузер видит go2rtc, у его API нет пароля; по HTTPS к http-адресу
  * go2rtc браузер не пустит — тогда сразу дальше), не пошло за ожидание камеры + 4 с — WebRTC через сервер (WHEP),
@@ -45,22 +48,28 @@
 
 	// плеер go2rtc (ES-модуль) — один раз на страницу; import() — через Function, чтобы старый браузер
 	// мог разобрать этот файл
-	var playerLoading = null;
-	function loadPlayer(url) {
-		if (!playerLoading) {
-			playerLoading = new Promise(function (ok, fail) {
+	var modules = {};
+	function loadModule(url) {
+		try { if (window.URL) url = new URL(url, location.href).href; } catch (e) {}
+		if (!modules[url]) {
+			modules[url] = new Promise(function (ok, fail) {
 				var imp;
 				try { imp = new Function('u', 'return import(u)'); } catch (e) { fail(e); return; }
-				imp(url).then(function (m) {
-					if (!window.customElements.get('go2rtc-video')) {
-						window.customElements.define('go2rtc-video', m.VideoRTC);
-					}
-					ok();
-				}, fail);
+				imp(url).then(ok, fail);
 			});
 		}
-		return playerLoading;
+		return modules[url];
 	}
+	function loadPlayer(url) {
+		return loadModule(url).then(function (m) {
+			if (!window.customElements.get('go2rtc-video')) {
+				window.customElements.define('go2rtc-video', m.VideoRTC);
+			}
+		});
+	}
+
+	var me = document.currentScript && document.currentScript.src || '';
+	var ptzUrl = me ? me.replace(/viewer\.js(\?[^#]*)?(#.*)?$/, 'digital-ptz.js$1') : '';
 
 	// Копия того, что сейчас видно в элементе (видео или снимок), — холстом: показать в новом просмотре до первого кадра.
 	// Нечего копировать (пусто, кадр чужого сайта) — null
@@ -104,6 +113,9 @@
 		var forced = '', micOn = false, wantLive = false, failed = false, gen = 0, mjTimer = null;
 		var streams = (opts.streams && opts.streams.length > 1) ? opts.streams : null, curStream = opts.stream || 0;
 		var ui = null, wsBytes = 0, wsFrames = 0, wsHooked = null, posterSeen = '', posterSize = null;
+		var zoomMode = opts.zoom === undefined ? 'inline' : opts.zoom, ptz = null, ptzGen = 0, gesture = null;
+		var monitor = null, lastFrameAt = 0, frameCount = -1, lastTime = -1, onScreen = true;
+		var stallMs = Math.max(10, wait + 4) * 1000;
 
 		box.classList.add('go2rtc-view');
 		// снимок; до первого кадра — poster (холст от capture), если дали
@@ -117,8 +129,13 @@
 		video.setAttribute('playsinline', '');
 		video.controls = !!opts.controls;
 		video.style.cssText = 'width:100%;height:100%;object-fit:contain;display:none';
-		box.appendChild(shot);
-		box.appendChild(video);
+		var layer = document.createElement('div');
+		layer.className = 'g2v-layer';
+		layer.style.cssText = 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;transform-origin:center';
+		layer.appendChild(shot);
+		layer.appendChild(video);
+		box.appendChild(layer);
+		if (zoomMode) box.style.overflow = 'hidden';
 		// звук меняют и кнопки плеера, и сам плеер go2rtc (браузер не дал играть со звуком — выключает): следим за элементом
 		function watchMute(el) {
 			el.addEventListener('volumechange', function () {
@@ -181,7 +198,108 @@
 			el.style.display = '';
 			failed = false;
 			setState('live', how);
+			startMonitor();
+			attachZoom();
 			if (ui) ui.refresh();
+		}
+
+		// digital zoom (digital-ptz.js from AlexxIT/WebRTC)
+		function attachZoom(keep) {
+			detachZoom();
+			if (!zoomMode || !ptzUrl || !live || !window.ResizeObserver || !window.DOMMatrix) return;
+			var g = ++ptzGen, el = mediaEl();
+			loadModule(ptzUrl).then(function (m) {
+				if (g != ptzGen || !live || stopped) return;
+				var o = {persist: false, persist_key: ''};
+				if (zoomMode != 'full') {
+					o.mouse_wheel_zoom = false;
+					o.mouse_double_click_zoom = false;
+					o.touch_tap_drag_zoom = false;
+				}
+				try {
+					ptz = new m.DigitalPTZ(box, layer, el, o);
+					if (keep && ptz.transform) {
+						ptz.transform.x = keep.x;
+						ptz.transform.y = keep.y;
+						ptz.transform.scale = keep.scale;
+						ptz.recomputeRects();
+					}
+				} catch (e) { ptz = null; }
+			}, function () {});
+		}
+		function detachZoom() {
+			ptzGen++;
+			if (ptz) { try { ptz.destroy(); } catch (e) {} }
+			ptz = null;
+			layer.style.transform = '';
+		}
+		function setZoom(m) {
+			var t = ptz && ptz.transform, keep = t ? {x: t.x, y: t.y, scale: t.scale} : null;
+			zoomMode = m || false;
+			if (zoomMode) box.style.overflow = 'hidden';
+			if (live && zoomMode) attachZoom(keep); else detachZoom();
+		}
+		// a drag or pinch on the video must not count as a click on the tile under it
+		function trackGesture(e) {
+			var t = e.touches ? e.touches[0] : e;
+			if (e.touches && e.touches.length > 1) { gesture = {moved: true}; return; }
+			gesture = {x: t.clientX, y: t.clientY, moved: false};
+		}
+		function moveGesture(e) {
+			if (!gesture || gesture.moved) return;
+			var t = e.touches ? e.touches[0] : e;
+			if (e.touches && e.touches.length > 1) gesture.moved = true;
+			else if (Math.abs(t.clientX - gesture.x) > 6 || Math.abs(t.clientY - gesture.y) > 6) gesture.moved = true;
+		}
+		box.addEventListener('mousedown', trackGesture);
+		box.addEventListener('touchstart', trackGesture);
+		box.addEventListener('mousemove', moveGesture);
+		box.addEventListener('touchmove', moveGesture);
+		box.addEventListener('click', function (e) {
+			var g = gesture;
+			gesture = null;
+			if (ptz && g && g.moved) { e.stopPropagation(); e.preventDefault(); }
+		});
+
+		// live video watchdog: no new frames for stallMs while playing and on screen — reconnect
+		function decoded(el) {
+			try {
+				if (el.getVideoPlaybackQuality) {
+					var q = el.getVideoPlaybackQuality();
+					return q.totalVideoFrames - (q.droppedVideoFrames || 0);
+				}
+				if (el.webkitDecodedFrameCount !== undefined) return el.webkitDecodedFrameCount - (el.webkitDroppedFrameCount || 0);
+			} catch (e) {}
+			return null;
+		}
+		function startMonitor() {
+			clearInterval(monitor);
+			lastFrameAt = Date.now();
+			frameCount = -1;
+			lastTime = -1;
+			monitor = setInterval(checkLive, 1000);
+		}
+		function checkLive() {
+			if (!live || stopped) return;
+			var el = mediaEl(), k = kind(), now = Date.now(), moved = false, n;
+			if (k == 'mjpeg') {
+				hookWs();
+				moved = wsFrames != frameCount;
+				frameCount = wsFrames;
+			} else if ((n = decoded(el)) !== null) {
+				moved = n != frameCount;
+				frameCount = n;
+			} else if (k != 'webrtc' && k != 'whep') {
+				moved = el.currentTime != lastTime;
+				lastTime = el.currentTime;
+			} else {
+				moved = true;
+			}
+			if (moved || (k != 'mjpeg' && el.paused) || document.hidden || !onScreen) {
+				lastFrameAt = now;
+				return;
+			}
+			if (now - lastFrameAt >= stallMs) restart();
 		}
 
 		// 1) плеер go2rtc напрямую
@@ -198,7 +316,7 @@
 				rtc.style.display = 'none';
 				rtc.style.width = '100%';
 				rtc.style.height = '100%';
-				box.appendChild(rtc);    // создаёт свой <video>
+				layer.appendChild(rtc);  // создаёт свой <video>
 				if (rtc.video) {
 					rtc.video.muted = muted;
 					watchMute(rtc.video);
@@ -380,6 +498,8 @@
 		function stopLive() {
 			gen++;
 			clearTimeout(liveTimer);
+			clearInterval(monitor);
+			detachZoom();
 			stopDirect();
 			stopWhep();
 			stopStream();
@@ -412,7 +532,8 @@
 			whep: 'WebRTC via server', php: 'Via server (PHP)', snapshots: 'Snapshots', mode: 'Mode', stream: 'Stream',
 			pause: 'Pause', play: 'Play', shot: 'Save frame', pip: 'Picture in picture', mic: 'Microphone', stats: 'Statistics',
 			type: 'Type', size: 'Frame', fps: 'Frames/s', rate: 'Bitrate', rtt: 'Ping', loss: 'Lost packets', delay: 'Delay',
-			connecting: 'connecting…', failed: 'no video in this mode', settings: 'Settings', close: 'Close', unsupported: 'not supported'};
+			connecting: 'connecting…', failed: 'no video in this mode', settings: 'Settings', close: 'Close', unsupported: 'not supported',
+			stalled: 'no frames %s s'};
 		function tx(k) {
 			return (opts.texts && opts.texts[k]) || (window.go2rtcViewer && window.go2rtcViewer.texts && window.go2rtcViewer.texts[k]) || UI_TEXTS[k] || k;
 		}
@@ -527,6 +648,7 @@
 						bytes = r.bytesReceived;
 						if (r.framesPerSecond) m.fps = r.framesPerSecond;
 						if (r.packetsLost !== undefined) m.loss = r.packetsLost;
+						if (r.jitterBufferEmittedCount && isFinite(r.jitterBufferDelay)) m.delay = r.jitterBufferDelay / r.jitterBufferEmittedCount;
 						if (!m.w && r.frameWidth) { m.w = r.frameWidth; m.h = r.frameHeight; }
 					} else if (r.type == 'candidate-pair' && r.nominated && r.state == 'succeeded' && r.currentRoundTripTime !== undefined) {
 						m.rtt = r.currentRoundTripTime * 1000;
@@ -548,6 +670,7 @@
 				css.id = 'g2v-css';
 				css.textContent = '.g2v-badge{position:absolute;left:22px;top:6px;z-index:5;background:rgba(0,0,0,.55);color:#fff;font:11px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;'
 					+ 'padding:0 7px;border-radius:9px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 64px);overflow:hidden;text-overflow:ellipsis}'
+					+ '.g2v-dot{margin-right:4px;color:#999}'
 					+ '.g2v-gear{position:absolute;right:6px;top:6px;z-index:8;width:26px;height:26px;border:0;border-radius:13px;background:rgba(0,0,0,.55);color:#fff;'
 					+ 'font:15px/26px sans-serif;padding:0;cursor:pointer;text-align:center}'
 					+ '.g2v-panel{position:absolute;left:0;top:0;right:0;bottom:0;z-index:7;overflow:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch;'
@@ -574,7 +697,9 @@
 				b.addEventListener('click', function (e) { e.stopPropagation(); fn(b); });
 				return b;
 			}
-			var badge = el('div', 'g2v-badge'), gear = el('button', 'g2v-gear', '☰');   // не ⚙: шестерёнка под плиткой — настройки камеры
+			var badge = el('div', 'g2v-badge'), dot = el('span', 'g2v-dot', '\u25CF'), label = el('span'), gear = el('button', 'g2v-gear', '☰');
+			badge.appendChild(dot);
+			badge.appendChild(label);   // не ⚙: шестерёнка под плиткой — настройки камеры
 			gear.type = 'button';
 			gear.title = tx('settings');
 			if (opts.uiOffset) gear.style.right = (6 + opts.uiOffset) + 'px';   // место под кнопки страницы справа (звук во вставках)
@@ -582,7 +707,7 @@
 			box.appendChild(gear);
 			var panel = el('div', 'g2v-panel'), open = false, timer = null;
 			panel.style.display = 'none';
-			['click', 'mousedown', 'touchstart', 'dblclick'].forEach(function (n) { panel.addEventListener(n, function (e) { e.stopPropagation(); }); });
+			['click', 'mousedown', 'touchstart', 'dblclick', 'wheel'].forEach(function (n) { panel.addEventListener(n, function (e) { e.stopPropagation(); }); });
 			var msg = el('p', 'g2v-msg'), stats = el('div', 'g2v-st');
 			msg.style.display = 'none';
 			var actions = el('div', 'g2v-row'), pauseB = null, shotB, pipB = null, micB = null;
@@ -674,7 +799,7 @@
 				l.push(tx('size') + ': ' + (m.w ? m.w + '×' + m.h : '—'));
 				if (m.fps !== undefined) l.push(tx('fps') + ': ' + Math.round(m.fps));
 				if (m.rate !== undefined) l.push(tx('rate') + ': ' + (m.rate >= 1000 ? (m.rate / 1000).toFixed(1) + ' Mbit/s' : Math.round(m.rate) + ' kbit/s'));
-				if (m.delay !== undefined) l.push(tx('delay') + ': ' + m.delay.toFixed(1) + ' s');
+				if (m.delay !== undefined) l.push(tx('delay') + ': ' + m.delay.toFixed(2) + ' s');
 				if (m.rtt !== undefined) l.push(tx('rtt') + ': ' + Math.round(m.rtt) + ' ms');
 				if (m.loss !== undefined) l.push(tx('loss') + ': ' + m.loss);
 				return l.join('\n');
@@ -683,11 +808,13 @@
 				if (stopped || !ui) return;
 				sample(function (m) {
 					if (!ui) return;
-					var k = m.kind;
-					badge.textContent = failed ? tx('failed')
+					var k = m.kind, age = live ? (Date.now() - lastFrameAt) / 1000 : 0, ok = k && age < 3;
+					dot.style.color = !k || failed || forced == 'snapshots' ? '#999' : ok ? '#3bd16f' : '#ff4040';
+					label.textContent = failed ? tx('failed')
 						: forced == 'snapshots' ? tx('snapshots')
 						: !k ? tx('connecting')
-						: typeName(k) + (m.w ? ' · ' + m.w + '×' + m.h : '');
+						: typeName(k) + (m.w ? ' · ' + m.w + '×' + m.h : '')
+							+ (!ok ? ' · ' + tx('stalled').replace('%s', Math.floor(age)) : m.delay !== undefined ? ' · ' + m.delay.toFixed(2) + ' s' : '');
 					if (open) stats.textContent = fmt(m);
 				});
 			}
@@ -732,9 +859,11 @@
 		if (opts.ui) ui = buildUi();
 
 		// снимки — только пока элемент на экране (плитки внизу длинной страницы не грузят сеть)
-		if (opts.lazy && window.IntersectionObserver) {
+		if (window.IntersectionObserver) {
 			observer = new IntersectionObserver(function (entries) {
-				visible = entries[entries.length - 1].isIntersecting;
+				onScreen = entries[entries.length - 1].isIntersecting;
+				if (!opts.lazy) return;
+				visible = onScreen;
 				if (visible) frame();
 			});
 			observer.observe(box);
@@ -749,6 +878,7 @@
 			// режим ('' авто, webrtc, webrtc/tcp, mse, hls, mjpeg, whep, php, snapshots) и поток (номер из opts.streams) — как в панели
 			mode: setMode,
 			stream: setStream,
+			zoom: setZoom,
 			// звук: mute(false) — включить (вызывать из нажатия пользователя), mute(true) — выключить, mute() — выключен ли
 			mute: function (m) {
 				if (m === undefined) return muted;
@@ -812,6 +942,7 @@
 		for (var k in opts) o[k] = opts[k];
 		o.live = true;
 		o.ui = true;
+		if (o.zoom === undefined) o.zoom = 'full';
 		o.controls = true;
 		o.onstate = function (s) { state.textContent = texts[s] || ''; };
 		o.onmute = function () { if (showSound) showSound(); };
