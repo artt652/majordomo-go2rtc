@@ -66,6 +66,7 @@ $dictionary = array(
 	'GO2RTC_UI_CLOSE'              => 'Close',
 	'GO2RTC_UI_UNSUPPORTED'        => 'not supported',
 	'GO2RTC_UI_STALLED'            => 'no frames %s s',
+	'GO2RTC_EMBED_EXPIRED'         => 'The link has expired — reload the page that contains this camera',
 	'GO2RTC_UI_SD'                 => 'Standard',
 	'GO2RTC_UI_HD_NAME'            => 'HD',
 	'GO2RTC_HELP'                  => 'MajorDoMo has no cameras of its own: streams are set up in go2rtc, and the module, terminals and scripts take them from there by name. Camera addresses and passwords stay in go2rtc.',

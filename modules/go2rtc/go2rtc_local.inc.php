@@ -29,12 +29,28 @@
  * служебные файлы; доступ по ссылке закрыт .htaccess).
  */
 
-define('GO2RTC_LOCAL_VERSION', 'v1.10.0');   // latest of go2rtcLocalReleases()
+define('GO2RTC_LOCAL_VERSION', 'v1.11.0');   // latest of go2rtcLocalReleases()
 define('GO2RTC_LOCAL_GUARD', '# <?php exit; ?>');
 // Installable go2rtc versions (first = latest) with pinned sha256 of every file; to add one: its Android release (artt652/go2rtc-android) and the hashes
 function go2rtcLocalReleases()
 {
     return array(
+        'v1.11.0' => array(
+            'android' => 'v1.11.0-android1',
+            'assets' => array(
+                'go2rtc_linux_amd64' => '1929e3f41bbb9dae76e0180a25271f019c66e291aef316e225fd044fbb51686c',
+                'go2rtc_linux_i386' => '5017ea09e2463383d49f661e38f7093489afd3d70c9cb847bec7803674cc5254',
+                'go2rtc_linux_arm64' => '876cb62cd9140e8bb21db02b4539d44aed5b565bc24996cb94f8b9e87ea035f0',
+                'go2rtc_linux_arm' => 'f201654cb8ef20fbad5b7ab9b2c92255e985a91d1b9fc43ce49cd00cbfc180cc',
+                'go2rtc_linux_armv6' => 'e13bdc5f477b3c11f1d3168094ce6a6005f17438934e8d74dbf3c90d4eebdb9f',
+                'go2rtc_win64.zip' => '581e7d4974df534c6412bde40b60feca5ac26f38a0491b5be879e8b680626668',
+                'go2rtc_win32.zip' => '9485bec7144c41a6f6d6e4c0818bc52baf8cec1500152eb07b96cfa464f4dda4',
+                'go2rtc_win_arm64.zip' => '99a4565001e43a0630d2fe57e97051618a6887340a794bc76a4335b3eb1999df',
+                'go2rtc_android_arm64' => 'b1418f26c94e4d3c71881eb8851c1fc13acbe4b985bacb4a8c8851d91d224be0',
+                'go2rtc_android_arm' => '48bb4b774101f805179d9708b9bb15ab8444ee9c1bc33a45749865b3b59a2828',
+                'go2rtc_android_amd64' => '759ada67a8d95b6e53047f8d0f7943220fb518cc0915db2850fff45c52e447cf',
+            ),
+        ),
         'v1.10.0' => array(
             'android' => 'v1.10.0-android1',
             'assets' => array(

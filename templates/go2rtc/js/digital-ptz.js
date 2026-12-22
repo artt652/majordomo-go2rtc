@@ -1,6 +1,6 @@
 /*
  * digital-ptz.js from WebRTC Camera (https://github.com/AlexxIT/WebRTC, custom_components/webrtc/www/digital-ptz.js,
- * commit 5150159), unmodified. Generated from https://github.com/dbuezas/pan-zoom-controller.
+ * v3.7.1, commit 00c3351), unmodified. Generated from https://github.com/dbuezas/pan-zoom-controller.
  * Loaded by viewer.js for digital zoom of live video.
  *
  * MIT License
@@ -61,10 +61,7 @@ export class DigitalPTZ {
     this.transformEl = transformEl;
     this.videoEl = videoEl;
     this.options = Object.assign({}, DEFAULT_OPTIONS, options);
-    this.transform = new Transform({
-      persist_key: this.options.persist_key,
-      persist: this.options.persist,
-    });
+    this.transform = new Transform(this.options);
     const o = this.options;
     const gestureParam = {
       containerEl: this.containerEl,
@@ -246,7 +243,8 @@ function startMouseDragPan(params) {
 const PERSIST_KEY_PREFIX = "webrtc-digital-ptc:";
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 function getTransformedDimensions(video) {
-  const { videoWidth, videoHeight } = video;
+  const videoWidth = video.videoWidth || (video.poster && video.clientWidth);
+  const videoHeight = video.videoHeight || (video.poster && video.clientHeight);
   if (!videoHeight || !videoWidth) return undefined;
   var transform = window.getComputedStyle(video).getPropertyValue("transform");
   const match = transform.match(/matrix\((.+)\)/);
@@ -266,9 +264,9 @@ function getTransformedDimensions(video) {
 }
 class Transform {
   constructor(settings) {
-    this.scale = 1;
-    this.x = 0;
-    this.y = 0;
+    this.scale = Number.isFinite(settings.scale) ? clamp(settings.scale, 1, MAX_ZOOM) : 1;
+    this.x = Number.isFinite(settings.x) ? settings.x : 0;
+    this.y = Number.isFinite(settings.y) ? settings.y : 0;
     this.loadPersistedTransform = () => {
       const { persist_key, persist } = this.settings;
       if (!persist) return;

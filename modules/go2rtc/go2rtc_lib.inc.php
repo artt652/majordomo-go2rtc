@@ -568,6 +568,9 @@ function go2rtcProbe($name)
     $codec = function ($c) {
         $s = strtoupper(isset($c['codec_name']) ? $c['codec_name'] : '?');
         $more = array();
+        if (!empty($c['width']) && !empty($c['height'])) {
+            $more[] = (int)$c['width'] . '×' . (int)$c['height'];
+        }
         if (!empty($c['profile'])) {
             $more[] = $c['profile'];
         }
