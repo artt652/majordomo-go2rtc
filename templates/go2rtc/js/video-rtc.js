@@ -1,5 +1,5 @@
 /*
- * video-rtc.js from go2rtc v1.10.0 (https://github.com/AlexxIT/go2rtc, www/video-rtc.js, commit e220416), unmodified.
+ * video-rtc.js from go2rtc v1.11.0 (https://github.com/AlexxIT/go2rtc, www/video-rtc.js, commit 085d6ab), unmodified.
  * Loaded by viewer.js for direct viewing (when the browser can reach go2rtc).
  *
  * MIT License
@@ -901,7 +901,8 @@ class VideoMSE {
         const cutoff = Math.max(end - 30, Math.min(end, video.currentTime) - 15);
         // Trim in batches and let the next updateend resume appending.
         if (cutoff > start + 5) {
-            sb.remove(start, cutoff);
+            // WebKit may retain the first frame due to timestamp rounding.
+            sb.remove(0, cutoff);
             return;
         }
 

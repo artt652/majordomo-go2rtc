@@ -712,7 +712,11 @@ class go2rtc extends module
             $this->guestPage($cam, $link, $id);
         }
         if ($op == 'embed' && $id == '') {
-            $this->embedPage($cam, isset($params['exp']) ? (int)$params['exp'] : 0, isset($params['mode']) && $params['mode'] == 'snapshot' ? 'snapshot' : 'live');
+            $exp = isset($params['exp']) ? (int)$params['exp'] : 0;
+            // valid signature with a past expiry: say so instead of a blank page
+            $expired = $cam == '' && $exp > 0 && $exp <= time() && isset($params['src'], $params['sig']) && is_string($params['sig'])
+                && hash_equals(go2rtcSign((string)$params['src'], $exp), $params['sig']);
+            $this->embedPage($cam, $exp, isset($params['mode']) && $params['mode'] == 'snapshot' ? 'snapshot' : 'live', $expired);
         }
         header('HTTP/1.1 404 Not Found');
         exit;
@@ -765,14 +769,16 @@ class go2rtc extends module
 
     // Страница одной камеры для внешних панелей (iframe: Lovelace, другие системы) по подписанной ссылке
     // api.php/module/go2rtc/embed?src=…&exp=…&sig=… (go2rtcEmbedUrl): видео (или снимки — &mode=snapshot) на всю страницу
-    function embedPage($cam, $exp, $mode)
+    function embedPage($cam, $exp, $mode, $expired = false)
     {
         go2rtcLoadLanguage();
         header('Content-Type: text/html; charset=utf-8');
         header('X-Robots-Tag: noindex, nofollow');
         if ($cam == '') {
-            header('HTTP/1.1 404 Not Found');
-            echo '<!doctype html><html><body style="margin:0;background:#000"></body></html>';
+            header($expired ? 'HTTP/1.1 410 Gone' : 'HTTP/1.1 404 Not Found');
+            echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+                . '<body style="margin:0;background:#000;color:#bbb;font:14px sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center">'
+                . ($expired ? htmlspecialchars(go2rtcLang('GO2RTC_EMBED_EXPIRED'), ENT_QUOTES, 'UTF-8') : '') . '</body></html>';
             exit;
         }
         $cfg = go2rtcConfig();
