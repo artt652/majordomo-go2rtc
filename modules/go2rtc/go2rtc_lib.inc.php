@@ -607,33 +607,121 @@ function go2rtcProbe($name)
         'json' => go2rtcLogSafe(json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)));
 }
 
-// Снимок потока (JPEG) или пустая строка; $width — ширина (0 — как у камеры). cache — не дёргать камеру чаще раза в 5 с
+define('GO2RTC_FRAME_TTL', 2);
+define('GO2RTC_FRAME_STALE', 30);
+define('GO2RTC_FRAME_SLOW', 1.0);
+
+// Camera frame (JPEG) or ''; $width — 0 means camera size.
+// One request per camera and width fetches from go2rtc; for GO2RTC_FRAME_TTL seconds others get the same frame from
+// a file. While a fetch is running, other requests get the previous frame at once instead of waiting. A slow camera
+// (last fetch > GO2RTC_FRAME_SLOW s) gets its previous frame at once and the fresh one is fetched after the reply.
 function go2rtcFrame($name, $width = 0)
 {
     if (!go2rtcHas($name) || go2rtcDown($name)) {
         return '';
     }
+    $hot = go2rtcFrameHotFile($name, $width);
+    $age = is_file($hot) ? time() - (int)@filemtime($hot) : -1;
+    if ($age >= 0 && $age <= GO2RTC_FRAME_TTL) {
+        $jpeg = (string)@file_get_contents($hot);
+        if ($jpeg != '') {
+            return $jpeg;
+        }
+    }
+    $stale = ($age >= 0 && $age <= GO2RTC_FRAME_STALE) ? (string)@file_get_contents($hot) : '';
+    $lock = @fopen($hot . '.lock', 'c+');
+    if (!$lock) {
+        return go2rtcFrameFetch($name, $width, $hot);
+    }
+    if (!flock($lock, LOCK_EX | LOCK_NB)) {
+        if ($stale != '') {
+            fclose($lock);
+            return $stale;
+        }
+        // nothing to show yet: wait for the running fetch
+        $cfg = go2rtcConfig();
+        $until = microtime(true) + $cfg['wait'] + 1;
+        while (!flock($lock, LOCK_EX | LOCK_NB) && microtime(true) < $until) {
+            usleep(100000);
+        }
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        clearstatcache(true, $hot);
+        return is_file($hot) && time() - (int)@filemtime($hot) <= GO2RTC_FRAME_STALE ? (string)@file_get_contents($hot) : '';
+    }
+    $slow = (float)stream_get_contents($lock) > GO2RTC_FRAME_SLOW;
+    if ($stale != '' && $slow && function_exists('fastcgi_finish_request')) {
+        register_shutdown_function(function () use ($name, $width, $hot, $lock) {
+            if (function_exists('session_status') && session_status() == PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            @fastcgi_finish_request();
+            go2rtcFrameFetch($name, $width, $hot, $lock);
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        });
+        return $stale;
+    }
+    $jpeg = go2rtcFrameFetch($name, $width, $hot, $lock);
+    flock($lock, LOCK_UN);
+    fclose($lock);
+    return $jpeg;
+}
+
+// Fetch from go2rtc: hot file (atomic), last frame on disk, fetch time into the lock file, camera down state.
+// cache=5s — go2rtc itself does not poll the camera more often.
+function go2rtcFrameFetch($name, $width, $hot, $lock = null)
+{
     $query = array('src' => $name, 'cache' => '5s');
     if ($width > 0) {
         $query['width'] = (int)$width;
     }
-    // камера просыпается (go2rtc подключается к ней) обычно за 1–3 с, удалённая — дольше; не ответила
-    // за GO2RTC_WAIT (по умолчанию 6 с) — считаем недоступной
+    // a camera usually wakes up in 1–3 s, a remote one takes longer; no frame within GO2RTC_WAIT (6 s by default) — failure
     $cfg = go2rtcConfig();
+    $t = microtime(true);
     $jpeg = go2rtcRequest('GET', 'api/frame.jpeg', $query, null, '', $code, $cfg['wait'], $type);
     $ok = ($code == 200 && strpos($type, 'image/jpeg') === 0 && $jpeg != '');
+    if ($lock) {
+        ftruncate($lock, 0);
+        rewind($lock);
+        fwrite($lock, sprintf('%.2f', microtime(true) - $t));
+        fflush($lock);
+    }
     go2rtcDown($name, !$ok);
-    if ($ok) {
-        // последний кадр — для мгновенного показа при открытии (go2rtcFrameLast); на диск не чаще раза в 10 минут (SD-карты)
-        $file = go2rtcFrameLastFile($name, $width);
-        if (!is_file($file) || filemtime($file) < time() - 600) {
-            if (!is_dir(dirname($file))) {
-                @mkdir(dirname($file), 0777, true);
+    if (!$ok) {
+        return '';
+    }
+    $tmp = $hot . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, $jpeg) !== false && !@rename($tmp, $hot)) {
+        @unlink($hot);
+        @rename($tmp, $hot);
+    }
+    // last frame for instant first display (go2rtcFrameLast); written at most every 10 minutes (SD cards)
+    $file = go2rtcFrameLastFile($name, $width);
+    if (!is_file($file) || filemtime($file) < time() - 600) {
+        if (!is_dir(dirname($file))) {
+            @mkdir(dirname($file), 0777, true);
+        }
+        @file_put_contents($file, $jpeg);
+    }
+    return $jpeg;
+}
+
+// Short-lived frame files: in RAM (/dev/shm) when available, so frequent writes do not wear SD cards
+function go2rtcFrameHotFile($name, $width = 0)
+{
+    static $dir = null;
+    if ($dir === null) {
+        $base = (DIRECTORY_SEPARATOR == '/' && is_dir('/dev/shm') && is_writable('/dev/shm')) ? '/dev/shm' : rtrim(sys_get_temp_dir(), '/\\');
+        $dir = $base . DIRECTORY_SEPARATOR . 'go2rtc_' . substr(md5(ROOT), 0, 8);
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+            $dir = ROOT . 'cms/cached/go2rtc';
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0777, true);
             }
-            @file_put_contents($file, $jpeg);
         }
     }
-    return $ok ? $jpeg : '';
+    return $dir . DIRECTORY_SEPARATOR . 'f_' . md5($name) . '_' . (int)$width . '.jpg';
 }
 
 // Последний полученный кадр камеры (сохраняет go2rtcFrame) — сразу, без обращения к камере: просмотрщик показывает его
