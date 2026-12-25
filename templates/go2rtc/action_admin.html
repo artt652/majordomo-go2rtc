@@ -38,17 +38,24 @@
 	.g2-tile .go2rtc-live::after { content: '\25CF'; position: absolute; left: 8px; top: 4px; color: #e33; font-size: 14px; }
 	/* поделиться — поверх снимка, сетку не сдвигает */
 	.g2-tile .g2-share { position: absolute; left: 0; right: 0; top: 0; padding: 10px; background: rgba(0,0,0,.85); z-index: 2; }
-	.g2-live { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 2000; display: none; flex-direction: column; }
+	.g2-live { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 2002; display: none; flex-direction: column; }
 	.g2-live.on { display: flex; }
-	.g2-live header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; color: #eee; }
-	.g2-live header b { font-size: 16px; }
-	.g2-live header span { color: #9aa; flex: 1; }
-	.g2-live header button { background: none; border: 0; color: #eee; font-size: 28px; line-height: 1; }
+	/* header over the video; the viewer's badge and menu start below it (--g2v-top) */
+	.g2-live header { position: absolute; left: 0; top: 0; right: 0; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+		padding-top: max(10px, env(safe-area-inset-top)); color: #eee; background: linear-gradient(rgba(0,0,0,.6), rgba(0,0,0,0)); }
+	.g2-live header .g2-lt { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+	.g2-live header b { font-size: 16px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.g2-live header span { color: #9aa; min-width: 0; font-size: 12px; }
+	.g2-live header button { background: none; border: 0; color: #eee; font-size: 28px; line-height: 1; flex-shrink: 0; }
+	/* an expanded tile lies under the layer: the layer is see-through and lets clicks through, except its header */
+	.g2-live.g2-over { background: none; pointer-events: none; }
+	.g2-live.g2-over header { pointer-events: auto; }
+	.g2-live .go2rtc-view, .go2rtc-view.g2-full-box, .g2-camera-preview.g2-full-box { --g2v-top: var(--g2-bar-h, 52px); }
 	.g2-share { display: none; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 10px; color: #ddd; }
 	.g2-share.on { display: flex; }
 	.g2-share select { width: auto; display: inline-block; }
 	/* развёрнутая плитка: тот же элемент поверх страницы (видео и подключение те же), заголовок — слой .g2-live */
-	.g2-tile .go2rtc-view.g2-full-box, .g2-camera-preview.g2-full-box { position: fixed; left: 0; right: 0; top: 52px; bottom: 0; z-index: 2001;
+	.g2-tile .go2rtc-view.g2-full-box, .g2-camera-preview.g2-full-box { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 2001;
 		background: #000; aspect-ratio: auto; border-radius: 0; }
 	.g2-live .go2rtc-view { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; position: relative; }
 </style>
@@ -397,7 +404,7 @@
 		<input type="hidden" name="share_cam" id="g2_share_cam" value="">
 	</form>
 <div class="g2-live" id="g2_live">
-	<header><b id="g2_live_name"></b><span id="g2_live_state"></span>
+	<header><div class="g2-lt"><b id="g2_live_name"></b><span id="g2_live_state"></span></div>
 		<button type="button" id="g2_live_sound" style="font-size:20px"></button>
 		<button type="button" id="g2_live_close" aria-label="<#LANG_GO2RTC_CLOSE#>">×</button></header>
 	<div id="g2_live_box" data-off="<#LANG_GO2RTC_CAM_OFFLINE#>"></div>
@@ -407,6 +414,12 @@
 <script>[#UI_SCRIPT#]</script>
 <script type="text/javascript">
 	// скопировать ссылку
+	// height of the visible full-screen header -> --g2-bar-h (viewer badge and menu go below it)
+	window.g2BarFit = function () {
+		var h = document.querySelector('.g2-live.on header');
+		if (h) document.documentElement.style.setProperty('--g2-bar-h', h.offsetHeight + 'px');
+	};
+	window.addEventListener('resize', function () { g2BarFit(); });
 	window.g2Copy = function (id) {
 		var input = document.getElementById(id);
 		input.select();
@@ -550,6 +563,7 @@
 			direct: '<#LANG_GO2RTC_HOW_DIRECT#>', whep: '<#LANG_GO2RTC_HOW_WHEP#>', php: '<#LANG_GO2RTC_HOW_PHP#>'};
 		var fullBox = null;   // плитка, развёрнутая как есть (без нового подключения)
 		function closeLive() {
+			live.classList.remove('g2-over');
 			if (fullBox) {
 				fullBox.classList.remove('g2-full-box');
 				fullBox = null;
@@ -575,11 +589,13 @@
 			liveName.appendChild(document.createTextNode(' ' + tile.getAttribute('data-title')));
 			var state = document.getElementById('g2_live_state');
 			live.classList.add('on');
+			g2BarFit();
 			liveSound.style.display = tile.getAttribute('data-audio') == '1' ? '' : 'none';
 			if (playing[i] && tiles[i]) {
 				fullBox = box;
 				liveView = tiles[i];
 				box.classList.add('g2-full-box');
+				live.classList.add('g2-over');
 				liveView.zoom('full');
 				state.textContent = texts.live;
 				soundIcon(liveSound, liveView.mute());

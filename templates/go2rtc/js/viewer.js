@@ -26,6 +26,7 @@
  *       uiOffset: 0,         // сдвинуть шестерёнку влево на … px (справа свои кнопки, например звук во вставках на сцене)
  *       stream: 0,           // какой из них идёт сейчас
  *       onstream: function (i) {},         // поток выбрали в панели
+ *       // CSS variable --g2v-top on the box or above: badge, menu button and menu start that far from the top (a bar over the video)
  *       zoom: 'inline'       // digital zoom of live video (digital-ptz.js): 'inline' — pinch and drag, 'full' — also wheel
  *                            // and double click/tap, false — off
  *   });
@@ -668,12 +669,12 @@
 			if (!document.getElementById('g2v-css')) {
 				var css = document.createElement('style');
 				css.id = 'g2v-css';
-				css.textContent = '.g2v-badge{position:absolute;left:22px;top:6px;z-index:5;background:rgba(0,0,0,.55);color:#fff;font:11px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;'
+				css.textContent = '.g2v-badge{position:absolute;left:22px;top:calc(var(--g2v-top,0px) + 6px);z-index:5;background:rgba(0,0,0,.55);color:#fff;font:11px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;'
 					+ 'padding:0 7px;border-radius:9px;pointer-events:none;max-width:calc(100% - 64px);overflow-wrap:anywhere}'
 					+ '.g2v-dot{margin-right:4px;color:#999}'
-					+ '.g2v-gear{position:absolute;right:6px;top:6px;z-index:8;width:26px;height:26px;border:0;border-radius:13px;background:rgba(0,0,0,.55);color:#fff;'
+					+ '.g2v-gear{position:absolute;right:6px;top:calc(var(--g2v-top,0px) + 6px);z-index:8;width:26px;height:26px;border:0;border-radius:13px;background:rgba(0,0,0,.55);color:#fff;'
 					+ 'font:15px/26px sans-serif;padding:0;cursor:pointer;text-align:center}'
-					+ '.g2v-panel{position:absolute;left:0;top:0;right:0;bottom:0;z-index:7;overflow:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch;'
+					+ '.g2v-panel{position:absolute;left:0;top:var(--g2v-top,0px);right:0;bottom:0;z-index:7;overflow:auto;box-sizing:border-box;-webkit-overflow-scrolling:touch;'
 					+ 'background:rgba(18,20,24,.88);color:#eee;font:12px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;padding:36px 10px 8px;text-align:left;cursor:default}'
 					+ '.g2v-row{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}'
 					+ '.g2v-h{color:#9aa;font-size:11px;margin:0 0 3px}'
@@ -911,20 +912,24 @@
 		var layer = document.createElement('div');
 		layer.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.92);z-index:100000;display:flex;flex-direction:column';
 		var head = document.createElement('div');
-		head.style.cssText = 'display:flex;align-items:center;gap:12px;padding:10px 16px;color:#eee;font:14px -apple-system,Segoe UI,Roboto,sans-serif';
+		head.style.cssText = 'position:absolute;left:0;top:0;right:0;z-index:10;display:flex;align-items:center;gap:12px;padding:10px 16px;'
+			+ 'padding-top:max(10px,env(safe-area-inset-top));background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,0));color:#eee;font:14px -apple-system,Segoe UI,Roboto,sans-serif';
 		var title = document.createElement('b');
-		title.style.fontSize = '16px';
+		title.style.cssText = 'font-size:16px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
 		title.textContent = opts.title || '';
 		var state = document.createElement('span');
-		state.style.cssText = 'color:#9aa;flex:1';
+		state.style.cssText = 'color:#9aa;min-width:0;font-size:12px';
+		var names = document.createElement('div');
+		names.style.cssText = 'flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px';
+		names.appendChild(title);
+		names.appendChild(state);
 		state.textContent = texts.snapshot || '';
 		var close = document.createElement('button');
 		close.type = 'button';
 		close.textContent = '\u00d7';
 		close.setAttribute('aria-label', texts.close || 'Close');
-		close.style.cssText = 'background:none;border:0;color:#eee;font-size:28px;line-height:1;cursor:pointer';
-		head.appendChild(title);
-		head.appendChild(state);
+		close.style.cssText = 'background:none;border:0;color:#eee;font-size:28px;line-height:1;cursor:pointer;flex-shrink:0';
+		head.appendChild(names);
 		var sound = null;
 		if (opts.audio !== false && opts.audio !== 0) {
 			sound = document.createElement('button');
@@ -938,6 +943,9 @@
 		layer.appendChild(head);
 		layer.appendChild(box);
 		document.body.appendChild(layer);
+		var fit = function () { box.style.setProperty('--g2v-top', head.offsetHeight + 'px'); };
+		fit();
+		window.addEventListener('resize', fit);
 		var o = {};
 		for (var k in opts) o[k] = opts[k];
 		o.live = true;
@@ -960,6 +968,7 @@
 		var done = function () {
 			v.stop();
 			document.removeEventListener('keydown', key);
+			window.removeEventListener('resize', fit);
 			if (layer.parentNode) layer.parentNode.removeChild(layer);
 		};
 		var key = function (e) { if (e.key == 'Escape') done(); };
