@@ -669,7 +669,7 @@
 				var css = document.createElement('style');
 				css.id = 'g2v-css';
 				css.textContent = '.g2v-badge{position:absolute;left:22px;top:6px;z-index:5;background:rgba(0,0,0,.55);color:#fff;font:11px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;'
-					+ 'padding:0 7px;border-radius:9px;pointer-events:none;white-space:nowrap;max-width:calc(100% - 64px);overflow:hidden;text-overflow:ellipsis}'
+					+ 'padding:0 7px;border-radius:9px;pointer-events:none;max-width:calc(100% - 64px);overflow-wrap:anywhere}'
 					+ '.g2v-dot{margin-right:4px;color:#999}'
 					+ '.g2v-gear{position:absolute;right:6px;top:6px;z-index:8;width:26px;height:26px;border:0;border-radius:13px;background:rgba(0,0,0,.55);color:#fff;'
 					+ 'font:15px/26px sans-serif;padding:0;cursor:pointer;text-align:center}'
