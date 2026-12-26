@@ -164,6 +164,7 @@ function go2rtcConfig()
         'local' => $local,
         'api_lan' => $get('GO2RTC_API_LAN', '1') == '1',
         'view_php' => $get('GO2RTC_VIEW_PHP') == '1',
+        'php_streams' => max(0, (int)$get('GO2RTC_PHP_STREAMS', '2')),
         // у встроенного и внешнего go2rtc — свои (go2rtcModeGet)
         'device_url' => rtrim($mode('GO2RTC_DEVICE_URL'), '/'),
         'link_url' => rtrim($mode('GO2RTC_LINK_URL'), '/'),
@@ -386,7 +387,13 @@ function go2rtcStreamProxy($op, $name, $sub = '', $exp = 0, $sig = '', $browser 
         echo $body;
         exit;
     }
-    // потоком: mp4, mjpeg
+    // потоком: mp4, mjpeg. A browser viewer holds a PHP process for the whole view — at most php_streams at once
+    // (devices are not limited); no free slot — 503, the viewer stays on snapshots and tries again later
+    if ($browser && !go2rtcStreamSlot($cfg['php_streams'])) {
+        header('HTTP/1.1 503 Service Unavailable');
+        header('Retry-After: 30');
+        exit;
+    }
     @set_time_limit(0);
     ignore_user_abort(false);
     while (ob_get_level()) {
@@ -430,6 +437,28 @@ function go2rtcStreamProxy($op, $name, $sub = '', $exp = 0, $sig = '', $browser 
         header('HTTP/1.1 502 Bad Gateway');
     }
     exit;
+}
+
+// Take one of $max stream slots (file locks, released when the process ends); 0 — no limit
+function go2rtcStreamSlot($max)
+{
+    static $held = null;
+    if ($max <= 0 || $held) {
+        return true;
+    }
+    $dir = dirname(go2rtcFrameHotFile('slot'));
+    for ($i = 0; $i < $max; $i++) {
+        $fp = @fopen($dir . DIRECTORY_SEPARATOR . 'stream_' . $i . '.lock', 'c');
+        if (!$fp) {
+            return true;
+        }
+        if (flock($fp, LOCK_EX | LOCK_NB)) {
+            $held = $fp;
+            return true;
+        }
+        fclose($fp);
+    }
+    return false;
 }
 
 // Плейлист HLS go2rtc: ссылки (hls/playlist.m3u8?id=…, init.mp4?id=…, segment.m4s?id=…&n=…) — на этот же модуль с подписью

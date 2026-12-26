@@ -81,6 +81,7 @@ class go2rtc extends module
                 }
             }
             $this->config['GO2RTC_VIEW_PHP'] = gr('go2rtc_view_php', 'int') ? '1' : '0';
+            $this->config['GO2RTC_PHP_STREAMS'] = (string)max(0, min(50, (int)gr('go2rtc_php_streams', 'int')));
             foreach (array('GO2RTC_RTSP_PORT', 'GO2RTC_LOCAL_RTSP_PORT') as $key) {
                 $this->config[$key] = gr(strtolower($key), 'int') ? (string)gr(strtolower($key), 'int') : '';
             }
@@ -237,6 +238,7 @@ class go2rtc extends module
         $out['GO2RTC_DEVICE_AUTO_EXT'] = $h(isset($this->config['GO2RTC_URL']) && $this->config['GO2RTC_URL'] != '' ? go2rtcDeviceAuto($this->config['GO2RTC_URL']) : '');
         $out['GO2RTC_WEBTORRENT'] = !empty($this->config['GO2RTC_WEBTORRENT']) ? 1 : 0;
         $out['GO2RTC_VIEW_PHP'] = (isset($this->config['GO2RTC_VIEW_PHP']) && $this->config['GO2RTC_VIEW_PHP'] == '1') ? 1 : 0;
+        $out['GO2RTC_PHP_STREAMS'] = (int)go2rtcConfig()['php_streams'];
         // встроенный go2rtc
         $out['LOCAL'] = go2rtcLocal() ? 1 : 0;
         foreach (array('GO2RTC_API_PORT', 'GO2RTC_WEBRTC_PORT', 'GO2RTC_FFMPEG') as $key) {
