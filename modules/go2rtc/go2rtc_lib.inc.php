@@ -406,6 +406,8 @@ function go2rtcStreamProxy($op, $name, $sub = '', $exp = 0, $sig = '', $browser 
     $ch = curl_init($cfg['url'] . '/' . $path . '?' . http_build_query($query));
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 2);
     curl_setopt($ch, CURLOPT_TIMEOUT, 0);
+    curl_setopt($ch, CURLOPT_LOW_SPEED_LIMIT, 1);
+    curl_setopt($ch, CURLOPT_LOW_SPEED_TIME, 30);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
     if ($cfg['user'] != '') {
         curl_setopt($ch, CURLOPT_USERPWD, $cfg['user'] . ':' . $cfg['password']);
