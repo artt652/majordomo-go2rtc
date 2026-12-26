@@ -454,6 +454,7 @@
 				if (!live) {
 					stopStream();
 					if (forced) giveUp();
+					else retryLive();
 				}
 			}, (wait + 8) * 1000);
 		}
@@ -463,8 +464,21 @@
 			if (!streaming) return;
 			var was = live == 'php';
 			stopStream();
-			if (was) { stopLive(); setState('snapshot'); }   // поток оборвался — снова снимки
+			if (was) { stopLive(); setState('snapshot'); retryLive(); }   // поток оборвался — снова снимки
 			else if (forced) giveUp();
+			else retryLive();
+		}
+		// the last way to video failed (e.g. the server has no free slot for video): snapshots, then try again
+		var retryTimer = null, retrying = false;
+		function retryLive() {
+			clearTimeout(retryTimer);
+			retrying = true;
+			if (ui) ui.refresh();
+			retryTimer = setTimeout(function () {
+				if (stopped || live || !wantLive || forced == 'snapshots') return;
+				stopLive();
+				startLive();
+			}, 30000);
 		}
 
 		function stopStream() {
@@ -485,6 +499,8 @@
 
 		function startLive() {
 			if (live || stopped) return;
+			clearTimeout(retryTimer);
+			retrying = false;
 			wantLive = true;
 			if (forced == 'snapshots') { if (ui) ui.refresh(); return; }
 			if (forced == 'whep') startWhep();
@@ -810,9 +826,9 @@
 				sample(function (m) {
 					if (!ui) return;
 					var k = m.kind, age = live ? (Date.now() - lastFrameAt) / 1000 : 0, ok = k && age < 3;
-					dot.style.color = !k || failed || forced == 'snapshots' ? '#999' : ok ? '#3bd16f' : '#ff4040';
+					dot.style.color = !k || failed || retrying || forced == 'snapshots' ? '#999' : ok ? '#3bd16f' : '#ff4040';
 					label.textContent = failed ? tx('failed')
-						: forced == 'snapshots' ? tx('snapshots')
+						: forced == 'snapshots' || retrying ? tx('snapshots')
 						: !k ? tx('connecting')
 						: typeName(k) + (m.w ? ' · ' + m.w + '×' + m.h : '')
 							+ (!ok ? ' · ' + tx('stalled').replace('%s', Math.floor(age)) : m.delay !== undefined ? ' · ' + m.delay.toFixed(2) + ' s' : '');
